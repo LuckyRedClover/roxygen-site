@@ -86,6 +86,8 @@
     content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
     background:var(--muted);transition:all .18s ease;
   }
+  .pill.intimacy.active{background:linear-gradient(120deg,var(--accent),#c9184a);border-color:transparent;color:#fff;box-shadow:0 4px 18px rgba(255,77,126,.45)}
+
   .switch input:checked + .track{background:linear-gradient(120deg,var(--accent),var(--secondary));border-color:transparent}
   .switch input:checked + .track::after{left:22px;background:#fff}
 
@@ -186,6 +188,11 @@
   <section>
     <h2>Duo poses</h2>
     <div class="row" id="duoRow"></div>
+  </section>
+
+  <section>
+    <h2>Intimacy Pack</h2>
+    <div class="row" id="intimacyRow"></div>
   </section>
 
   <section>
@@ -507,6 +514,53 @@ const DUO_POSES = {
 };
 
 /* ============================================================
+   Intimacy Pack presets — chemistry tier: the approach, the
+   press, the almost. Same duo-spec shape as DUO_POSES.
+   ============================================================ */
+const INTIMACY_POSES = {
+  almostKiss: {
+    label: 'Almost Kiss',
+    desc: 'two figures face to face, inches apart, about to kiss',
+    A: { oP: [-0.24, 0, 0], oR: [0, Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.14, 0, 0], neck: [-0.1, 0, 0.12], shL: [-1.15, 0, 0.25], elL: [-0.55, 0, 0], elR: [-0.3, 0, 0] } },
+    B: { oP: [0.24, 0, 0], oR: [0, -Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.14, 0, 0], neck: [-0.1, 0, -0.12], shR: [-1.15, 0, -0.25], elR: [-0.55, 0, 0], elL: [-0.3, 0, 0] } }
+  },
+  foreheadPress: {
+    label: 'Forehead Press',
+    desc: 'two figures with foreheads pressed together, eyes closed, arms around each other',
+    A: { oP: [-0.25, 0, 0], oR: [0, Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.18, 0, 0], neck: [0.22, 0, 0], shL: [-0.7, 0, 0.3], shR: [-0.7, 0, -0.3], elL: [-0.5, 0, 0], elR: [-0.5, 0, 0] } },
+    B: { oP: [0.25, 0, 0], oR: [0, -Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.18, 0, 0], neck: [0.22, 0, 0], shL: [-0.7, 0, 0.3], shR: [-0.7, 0, -0.3], elL: [-0.5, 0, 0], elR: [-0.5, 0, 0] } }
+  },
+  noseToNose: {
+    label: 'Nose to Nose',
+    desc: 'two figures nose to nose, smiling softly at each other',
+    A: { oP: [-0.26, 0, 0], oR: [0, Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.08, 0, 0], neck: [-0.06, 0, 0.08], shL: [-0.45, 0, 0.2], shR: [-0.45, 0, -0.2], elL: [-0.7, 0, 0], elR: [-0.7, 0, 0] } },
+    B: { oP: [0.26, 0, 0], oR: [0, -Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.08, 0, 0], neck: [-0.06, 0, -0.08], shL: [-0.45, 0, 0.2], shR: [-0.45, 0, -0.2], elL: [-0.7, 0, 0], elR: [-0.7, 0, 0] } }
+  },
+  hugBehind: {
+    label: 'Hug From Behind',
+    desc: 'one figure hugging the other from behind, arms around their waist',
+    A: { oP: [0, 0, 0.1], oR: [0, 0, 0], pose: 'standing',
+         j: { neck: [-0.08, 0, 0], elL: [-0.35, 0, 0], elR: [-0.35, 0, 0] } },
+    B: { oP: [0, 0, -0.22], oR: [0, 0, 0], pose: 'standing',
+         j: { spine: [0.12, 0, 0], neck: [0.05, 0, 0], shL: [-0.85, 0, 0.28], shR: [-0.85, 0, -0.28], elL: [-0.35, 0, 0], elR: [-0.35, 0, 0] } }
+  },
+  wallLean: {
+    label: 'Wall Lean',
+    desc: 'one figure leaning in close, hand on the wall beside the other figure\u2019s head',
+    A: { oP: [0, 0, -0.28], oR: [0, 0, 0], pose: 'standing',
+         j: { spine: [-0.06, 0, 0], neck: [-0.1, 0, 0], elL: [-0.2, 0, 0], elR: [-0.2, 0, 0] } },
+    B: { oP: [0.05, 0, 0.18], oR: [0, Math.PI, 0], pose: 'standing',
+         j: { spine: [0.16, 0, 0], neck: [-0.08, 0, 0], shL: [-1.5, 0, 0.15], elL: [-0.15, 0, 0], elR: [-0.3, 0, 0] } }
+  }
+};
+
+/* ============================================================
    Camera presets
    ============================================================ */
 const CAMERAS = {
@@ -609,7 +663,7 @@ function describeCamera() {
   return height + ', ' + dir + ', ' + shot;
 }
 function updatePrompt() {
-  const poseLabel = activeDuo ? DUO_POSES[activeDuo].desc : POSES[currentPoseKey].label;
+  const poseLabel = activeDuo ? (DUO_POSES[activeDuo] || INTIMACY_POSES[activeDuo]).desc : POSES[currentPoseKey].label;
   promptEl.innerHTML = '';
   if (!keepCamera) {
     promptEl.append(document.createTextNode(poseLabel.replace(/^./, c => c.toUpperCase())));
@@ -657,14 +711,24 @@ buildButtons('poseRow', POSES, currentPoseKey, '', keyName => {
   currentPoseKey = keyName;
   activeDuo = null;
   clearRowActive('duoRow');
+  clearRowActive('intimacyRow');
   for (const k of targetFigureKeys()) tweenFigure(FIGURES[k], soloTarget(FIGURES[k], POSES[keyName]));
   updatePrompt();
 });
 buildButtons('duoRow', DUO_POSES, null, 'duo', keyName => {
   activeDuo = keyName;
   clearRowActive('poseRow');
+  clearRowActive('intimacyRow');
   tweenFigure(FIGURES.A, duoTarget(DUO_POSES[keyName].A));
   tweenFigure(FIGURES.B, duoTarget(DUO_POSES[keyName].B));
+  updatePrompt();
+});
+buildButtons('intimacyRow', INTIMACY_POSES, null, 'intimacy', keyName => {
+  activeDuo = keyName;
+  clearRowActive('poseRow');
+  clearRowActive('duoRow');
+  tweenFigure(FIGURES.A, duoTarget(INTIMACY_POSES[keyName].A));
+  tweenFigure(FIGURES.B, duoTarget(INTIMACY_POSES[keyName].B));
   updatePrompt();
 });
 buildButtons('cameraRow', CAMERAS, currentCamKey, 'cam', keyName => {
@@ -710,7 +774,7 @@ for (const [joint, label, min, max] of SLIDERS) {
       FIGURES[k].tween = null;
       FIGURES[k].joints[joint].rotation.x = v;
     }
-    if (activeDuo) { activeDuo = null; clearRowActive('duoRow'); updatePrompt(); }
+    if (activeDuo) { activeDuo = null; clearRowActive('duoRow'); clearRowActive('intimacyRow'); updatePrompt(); }
     out.textContent = Math.round(THREE.MathUtils.radToDeg(v)) + '°';
   });
   wrap.append(lab, input);
