@@ -75,6 +75,20 @@
   .pill.figB.active{background:linear-gradient(120deg,var(--secondary),#5b3df0);box-shadow:0 4px 18px rgba(139,92,246,.35)}
   .pill.duo.active{background:linear-gradient(120deg,var(--gold),#f0a840);border-color:transparent;color:#241703;box-shadow:0 4px 18px rgba(255,209,102,.35)}
 
+  .switch-row{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);cursor:pointer}
+  .switch{position:relative;display:inline-block;width:46px;height:26px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch .track{
+    position:absolute;inset:0;border-radius:999px;background:var(--surface-2);
+    border:1px solid var(--border);transition:all .18s ease;
+  }
+  .switch .track::after{
+    content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:var(--muted);transition:all .18s ease;
+  }
+  .switch input:checked + .track{background:linear-gradient(120deg,var(--accent),var(--secondary));border-color:transparent}
+  .switch input:checked + .track::after{left:22px;background:#fff}
+
   details.sliders{
     margin-top:18px;background:var(--surface);border:1px solid var(--border);
     border-radius:var(--radius);padding:14px 18px;
@@ -177,6 +191,12 @@
   <section>
     <h2>Camera</h2>
     <div class="row" id="cameraRow"></div>
+    <div class="row" style="margin-top:12px;align-items:center">
+      <label class="switch-row">
+        <span>Keep camera angle in prompt</span>
+        <span class="switch"><input type="checkbox" id="camKeepToggle" checked><span class="track"></span></span>
+      </label>
+    </div>
   </section>
 
   <details class="sliders" id="sliderPanel">
@@ -501,6 +521,7 @@ const CAMERAS = {
 let currentPoseKey = 'standing';
 let currentCamKey = 'full';
 let customView = false;
+let keepCamera = true;      // toggle: include the camera angle in the prompt
 let selectedFigure = 'A';   // 'A' | 'B' | 'both'
 let activeDuo = null;       // duo preset key while a duo pose is untouched
 
@@ -588,11 +609,15 @@ function describeCamera() {
   return height + ', ' + dir + ', ' + shot;
 }
 function updatePrompt() {
+  const poseLabel = activeDuo ? DUO_POSES[activeDuo].desc : POSES[currentPoseKey].label;
+  promptEl.innerHTML = '';
+  if (!keepCamera) {
+    promptEl.append(document.createTextNode(poseLabel.replace(/^./, c => c.toUpperCase())));
+    return;
+  }
   const camLabel = customView
     ? describeCamera().replace(/^./, c => c.toUpperCase())
     : CAMERAS[currentCamKey].label;
-  const poseLabel = activeDuo ? DUO_POSES[activeDuo].desc : POSES[currentPoseKey].label;
-  promptEl.innerHTML = '';
   promptEl.append(document.createTextNode(camLabel + ' '));
   const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = '—';
   promptEl.append(dot, document.createTextNode(' ' + poseLabel));
@@ -653,6 +678,10 @@ controls.addEventListener('start', () => {
 });
 controls.addEventListener('change', () => {
   if (customView) updatePrompt();
+});
+document.getElementById('camKeepToggle').addEventListener('change', e => {
+  keepCamera = e.target.checked;
+  updatePrompt();
 });
 
 /* ---------- joint sliders ---------- */
@@ -758,7 +787,7 @@ document.getElementById('snapshotBtn').addEventListener('click', () => {
     pose: activeDuo ? 'duo:' + activeDuo : currentPoseKey,
     figure: selectedFigure,
     camera: customView ? 'custom' : currentCamKey,
-    cameraDesc: describeCamera()
+    cameraDesc: keepCamera ? describeCamera() : null
   });
 });
 
