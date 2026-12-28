@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoxyGen — Character Studio · Pose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0D0A14;
+    --surface:#171126;
+    --surface-2:#1F1836;
+    --accent:#FF4D7E;
+    --secondary:#8B5CF6;
+    --gold:#FFD166;
+    --text:#F4F0FA;
+    --muted:#A79FC0;
+    --border:#2C2350;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font-family:'Poppins',system-ui,sans-serif}
+  body{min-height:100vh;display:flex;flex-direction:column}
+
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;
+  }
+  .brand{font-weight:700;font-size:20px;letter-spacing:.3px}
+  .brand span{color:var(--accent)}
+  .brand small{display:block;font-weight:400;font-size:11px;color:var(--muted);letter-spacing:1.6px;text-transform:uppercase}
+  .steps{display:flex;gap:8px;flex-wrap:wrap}
+  .step{
+    font-size:12px;font-weight:500;color:var(--muted);
+    border:1px solid var(--border);border-radius:999px;padding:6px 14px;background:var(--surface);
+  }
+  .step.active{color:#fff;border-color:var(--accent);background:linear-gradient(120deg,rgba(255,77,126,.25),rgba(139,92,246,.25))}
+  .step.done{color:var(--text)}
+
+  main{flex:1;display:flex;flex-direction:column;width:100%;max-width:1080px;margin:0 auto;padding:16px 16px 110px}
+
+  #viewport{
+    position:relative;height:54vh;min-height:360px;border-radius:var(--radius);
+    overflow:hidden;border:1px solid var(--border);
+    background:radial-gradient(120% 90% at 50% 0%,#1d1533 0%,#0D0A14 70%);
+  }
+  #viewport canvas{display:block;width:100%;height:100%}
+  .viewport-hint{
+    position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--muted);
+    background:rgba(13,10,20,.55);padding:4px 10px;border-radius:999px;pointer-events:none;
+  }
+  .viewport-badge{
+    position:absolute;right:12px;top:10px;font-size:11px;font-weight:600;color:var(--gold);
+    border:1px solid rgba(255,209,102,.4);padding:4px 10px;border-radius:999px;
+    background:rgba(13,10,20,.55);pointer-events:none;
+  }
+
+  section{margin-top:18px}
+  h2{font-size:13px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .pill{
+    font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;
+    color:var(--text);background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;padding:9px 18px;transition:all .15s ease;
+  }
+  .pill:hover{border-color:var(--secondary);transform:translateY(-1px)}
+  .pill.active{
+    background:linear-gradient(120deg,var(--accent),var(--secondary));
+    border-color:transparent;color:#fff;font-weight:600;
+    box-shadow:0 4px 18px rgba(255,77,126,.35);
+  }
+  .pill.cam.active{background:linear-gradient(120deg,var(--secondary),#5b3df0);box-shadow:0 4px 18px rgba(139,92,246,.35)}
+  .pill.figB.active{background:linear-gradient(120deg,var(--secondary),#5b3df0);box-shadow:0 4px 18px rgba(139,92,246,.35)}
+  .pill.duo.active{background:linear-gradient(120deg,var(--gold),#f0a840);border-color:transparent;color:#241703;box-shadow:0 4px 18px rgba(255,209,102,.35)}
+
+  details.sliders{
+    margin-top:18px;background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:14px 18px;
+  }
+  details.sliders summary{
+    cursor:pointer;font-size:13px;font-weight:600;letter-spacing:1.4px;
+    text-transform:uppercase;color:var(--muted);list-style:none;outline:none;
+  }
+  details.sliders summary::-webkit-details-marker{display:none}
+  details.sliders summary::after{content:' +';color:var(--accent)}
+  details.sliders[open ] summary::after{content:' –';color:var(--accent)}
+  .slider-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+    gap:12px 22px;margin-top:14px;
+  }
+  .slider-row label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .slider-row label output{color:var(--text);font-weight:500}
+  input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+
+  .bottombar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:rgba(19,14,32,.92);backdrop-filter:blur(10px);
+    border-top:1px solid var(--border);
+  }
+  .bottombar-inner{
+    max-width:1080px;margin:0 auto;padding:12px 16px;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  #promptSentence{flex:1;min-width:200px;font-size:15px;font-weight:500}
+  #promptSentence .dot{color:var(--accent);font-weight:700}
+  .btn{
+    font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:999px;
+    padding:11px 22px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+    transition:all .15s ease;
+  }
+  .btn:hover{border-color:var(--secondary)}
+  .btn.snapshot{border-color:var(--secondary)}
+  .btn.render{
+    background:linear-gradient(120deg,var(--accent),var(--secondary));color:#fff;border-color:transparent;
+    padding:11px 30px;
+  }
+  .btn.render.is-disabled{
+    background:var(--surface-2);color:var(--muted);border:1px dashed var(--border);
+    cursor:not-allowed;box-shadow:none;
+  }
+  .popover{
+    position:absolute;right:16px;bottom:calc(100% + 10px);max-width:300px;
+    background:var(--surface-2);border:1px solid var(--gold);color:var(--text);
+    border-radius:14px;padding:12px 16px;font-size:13px;line-height:1.45;
+    box-shadow:0 12px 32px rgba(0,0,0,.5);display:none;
+  }
+  .popover.show{display:block}
+  .popover strong{color:var(--gold)}
+  @media (max-width:560px){
+    #viewport{height:48vh;min-height:320px}
+    #promptSentence{flex-basis:100%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Roxy<span>Gen</span><small>Character Studio</small></div>
+  <nav class="steps">
+    <span class="step done">1 · Character</span>
+    <span class="step active">2 · Pose</span>
+    <span class="step">3 · Render</span>
+  </nav>
+</header>
+
+<main>
+  <div id="viewport">
+    <div class="viewport-badge">POSE PREVIEW · SOLO + DUO</div>
+    <div class="viewport-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+  </div>
+
+  <section>
+    <h2>Figure</h2>
+    <div class="row" id="figureRow"></div>
+  </section>
+
+  <section>
+    <h2>Pose</h2>
+    <div class="row" id="poseRow"></div>
+  </section>
+
+  <section>
+    <h2>Duo poses</h2>
+    <div class="row" id="duoRow"></div>
+  </section>
+
+  <section>
+    <h2>Camera</h2>
+    <div class="row" id="cameraRow"></div>
+  </section>
+
+  <details class="sliders" id="sliderPanel">
+    <summary>Fine-tune joints</summary>
+    <div class="slider-grid" id="sliderGrid"></div>
+  </details>
+</main>
+
+<div class="bottombar">
+  <div class="bottombar-inner" style="position:relative">
+    <div id="promptSentence">Full body <span class="dot">·</span> 50mm <span class="dot">—</span> Standing</div>
+    <button class="btn snapshot" id="snapshotBtn" type="button">Snapshot pose</button>
+    <button class="btn render is-disabled" id="renderBtn" type="button" aria-disabled="true">Render</button>
+    <div class="popover" id="renderPopover" role="status">
+      <strong>Coming soon.</strong> Rendering plugs into the RoxyGen engine in the next step — for now, pose her and grab a snapshot.
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   RoxyGen Character Studio — Pose page prototype (v1, duo)
+   Two generic stylized mannequins, preset solo + duo poses,
+   cameras, joint sliders, PNG snapshot export.
+   Render is stubbed.
+   ============================================================ */
+
+const container = document.getElementById('viewport');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0a14);
+scene.fog = new THREE.Fog(0x0d0a14, 7, 15);
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+camera.position.set(0.6, 1.05, 3.6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.9, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxDistance = 8;
+controls.minDistance = 0.35;
+controls.maxPolarAngle = Math.PI * 0.62;
+
+/* ---------- lighting ---------- */
+scene.add(new THREE.HemisphereLight(0xcfc4ff, 0x1a1426, 0.75));
+
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(2.5, 4.2, 3.0);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -2.5; key.shadow.camera.right = 2.5;
+key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+key.shadow.radius = 4;
+scene.add(key);
+
+const rimPink = new THREE.PointLight(0xff4d7e, 7, 0, 2);
+rimPink.position.set(-2.4, 1.9, -1.8);
+scene.add(rimPink);
+
+const rimViolet = new THREE.PointLight(0x8b5cf6, 6, 0, 2);
+rimViolet.position.set(2.4, 1.3, -1.6);
+scene.add(rimViolet);
+
+const fill = new THREE.DirectionalLight(0xbfaeff, 0.5);
+fill.position.set(-2, 1.5, 3);
+scene.add(fill);
+
+/* ---------- studio floor ---------- */
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(7, 48),
+  new THREE.MeshStandardMaterial({ color: 0x171126, roughness: 0.95, metalness: 0 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(12, 24, 0x8b5cf6, 0x2a2140);
+grid.position.y = 0.002;
+grid.material.transparent = true;
+grid.material.opacity = 0.22;
+scene.add(grid);
+
+/* ============================================================
+   Mannequin rig — primitives on articulated joint groups.
+   Character faces +Z. For limb joints, rotation.x negative
+   swings the limb forward, positive swings it back.
+   For spine/neck, rotation.x positive bends forward.
+
+   Each figure is: outer (placement on the floor: position +
+   yaw) -> root (per-pose whole-body transform) -> pelvis -> …
+   Solo poses only drive `root` + joints and return `outer`
+   to the figure's home placement; duo poses drive both.
+   ============================================================ */
+function buildFigure(shellColor, jointColor) {
+  const shellMat = new THREE.MeshStandardMaterial({ color: shellColor, roughness: 0.5, metalness: 0.08 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: jointColor, roughness: 0.45, metalness: 0.1 });
+
+  function mesh(geo, mat, x = 0, y = 0, z = 0) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    return m;
+  }
+  function jointBall(r) { return mesh(new THREE.SphereGeometry(r, 20, 16), jointMat); }
+  function limbSegment(r, len) {
+    // capsule hanging down from its pivot
+    return mesh(new THREE.CapsuleGeometry(r, len, 6, 16), shellMat, 0, -len / 2, 0);
+  }
+
+  const outer = new THREE.Group();          // floor placement (duo choreography)
+  scene.add(outer);
+  const root = new THREE.Group();           // whole-body transform (per-pose)
+  outer.add(root);
+
+  const pelvis = new THREE.Group();
+  pelvis.position.set(0, 0.98, 0);
+  root.add(pelvis);
+  const pelvisMesh = mesh(new THREE.SphereGeometry(0.145, 24, 18), shellMat, 0, 0.01, 0);
+  pelvisMesh.scale.set(1.18, 0.74, 0.88);
+  pelvis.add(pelvisMesh);
+
+  /* spine -> chest -> neck -> head */
+  const spine = new THREE.Group();
+  spine.position.set(0, 0.07, 0);
+  pelvis.add(spine);
+  const chestMesh = mesh(new THREE.CapsuleGeometry(0.135, 0.2, 6, 20), shellMat, 0, 0.24, 0);
+  chestMesh.scale.set(1.12, 1, 0.8);
+  spine.add(chestMesh);
+
+  const neck = new THREE.Group();
+  neck.position.set(0, 0.47, 0);
+  spine.add(neck);
+  neck.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.09, 14), shellMat, 0, 0.03, 0));
+  neck.add(mesh(new THREE.SphereGeometry(0.108, 26, 20), shellMat, 0, 0.17, 0.005));
+
+  /* arms */
+  function buildArm(side) { // side: +1 left (+X), -1 right
+    const shoulder = new THREE.Group();
+    shoulder.position.set(0.215 * side, 0.4, 0);
+    spine.add(shoulder);
+    shoulder.add(jointBall(0.082));
+    shoulder.add(limbSegment(0.058, 0.19));
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.3, 0);
+    shoulder.add(elbow);
+    elbow.add(jointBall(0.058));
+    elbow.add(limbSegment(0.048, 0.16));
+    elbow.add(mesh(new THREE.SphereGeometry(0.047, 16, 12), shellMat, 0, -0.29, 0)); // hand
+    return { shoulder, elbow };
+  }
+  const armL = buildArm(1), armR = buildArm(-1);
+
+  /* legs */
+  function buildLeg(side) {
+    const hip = new THREE.Group();
+    hip.position.set(0.105 * side, -0.03, 0);
+    pelvis.add(hip);
+    hip.add(jointBall(0.092));
+    hip.add(limbSegment(0.072, 0.3));
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.44, 0);
+    hip.add(knee);
+    knee.add(jointBall(0.068));
+    knee.add(limbSegment(0.055, 0.29));
+    const foot = mesh(new THREE.BoxGeometry(0.075, 0.04, 0.17), shellMat, 0, -0.44, 0.045);
+    knee.add(foot);
+    return { hip, knee };
+  }
+  const legL = buildLeg(1), legR = buildLeg(-1);
+
+  const joints = {
+    spine, neck,
+    shL: armL.shoulder, shR: armR.shoulder,
+    elL: armL.elbow, elR: armR.elbow,
+    hipL: legL.hip, hipR: legR.hip,
+    kneeL: legL.knee, kneeR: legR.knee
+  };
+  return { outer, root, joints, tween: null, home: { p: [0, 0, 0], r: [0, 0, 0] } };
+}
+
+/* Figure A: accent-pink tint. Figure B: secondary violet tint. */
+const FIGURES = {
+  A: buildFigure(0xe9d3de, 0xc97b9b),
+  B: buildFigure(0xd6c9f5, 0x9d7bea)
+};
+FIGURES.A.home = { p: [-0.42, 0, 0], r: [0, 0, 0] };
+FIGURES.B.home = { p: [0.42, 0, 0], r: [0, 0, 0] };
+for (const f of Object.values(FIGURES)) f.outer.position.fromArray(f.home.p);
+
+const JOINT_NAMES = Object.keys(FIGURES.A.joints);
+
+/* ============================================================
+   Pose presets — joint rotations [x,y,z] + root transform.
+   ============================================================ */
+const Z = [0, 0, 0];
+const POSES = {
+  standing: {
+    label: 'Standing',
+    root: { p: [0, 0, 0], r: [0, 0, 0] },
+    j: { spine: [0.02, 0, 0], neck: Z, shL: [0, 0, 0.1], shR: [0, 0, -0.1], elL: [-0.15, 0, 0], elR: [-0.15, 0, 0], hipL: [0, 0, 0.04], hipR: [0, 0, -0.04], kneeL: [0.04, 0, 0], kneeR: [0.04, 0, 0] }
+  },
+  walking: {
+    label: 'Walking',
+    root: { p: [0, -0.02, 0], r: [0, 0, 0] },
+    j: { spine: [0.07, 0.18, 0], neck: [0, -0.14, 0], shL: [0.5, 0, 0.08], shR: [-0.5, 0, -0.08], elL: [-0.55, 0, 0], elR: [-0.3, 0, 0], hipL: [-0.55, 0, 0.03], hipR: [0.45, 0, -0.03], kneeL: [0.28, 0, 0], kneeR: [0.7, 0, 0] }
+  },
+  kneeling: {
+    label: 'Kneeling',
+    root: { p: [0, -0.53, 0], r: [0, 0, 0] },
+    j: { spine: [0.1, 0, 0], neck: [-0.08, 0, 0], shL: [-0.15, 0, 0.12], shR: [-0.15, 0, -0.12], elL: [-0.3, 0, 0], elR: [-0.3, 0, 0], hipL: [-0.08, 0, 0.05], hipR: [-0.08, 0, -0.05], kneeL: [1.55, 0, 0], kneeR: [1.55, 0, 0] }
+  },
+  sitting: {
+    label: 'Sitting',
+    root: { p: [0, -0.46, 0.04], r: [0, 0, 0] },
+    j: { spine: [0.06, 0, 0], neck: [-0.04, 0, 0], shL: [-0.4, 0, 0.1], shR: [-0.4, 0, -0.1], elL: [-0.45, 0, 0], elR: [-0.45, 0, 0], hipL: [-1.5, 0, 0.05], hipR: [-1.5, 0, -0.05], kneeL: [1.5, 0, 0], kneeR: [1.5, 0, 0] }
+  },
+  lying: {
+    label: 'Lying Back',
+    root: { p: [0, -0.85, 0.15], r: [-1.45, 0, 0] },
+    j: { spine: [0.05, 0, 0], neck: [0.3, 0, 0], shL: [0.25, 0, 0.95], shR: [0.25, 0, -0.95], elL: [-0.35, 0, 0], elR: [-0.35, 0, 0], hipL: [-0.06, 0, 0.05], hipR: [-0.55, 0, -0.06], kneeL: [0.1, 0, 0], kneeR: [0.75, 0, 0] }
+  },
+  bentover: {
+    label: 'Bent Over',
+    root: { p: [0, -0.07, 0], r: [0, 0, 0] },
+    j: { spine: [1.15, 0, 0], neck: [-0.55, 0, 0], shL: [-0.95, 0, 0.08], shR: [-0.95, 0, -0.08], elL: [-0.12, 0, 0], elR: [-0.12, 0, 0], hipL: [-0.28, 0, 0.04], hipR: [-0.28, 0, -0.04], kneeL: [0.18, 0, 0], kneeR: [0.18, 0, 0] }
+  },
+  allfours: {
+    label: 'On All Fours',
+    root: { p: [0, -0.43, 0], r: [0.5, 0, 0] },
+    j: { spine: [0.9, 0, 0], neck: [-0.75, 0, 0], shL: [-1.35, 0, 0.06], shR: [-1.35, 0, -0.06], elL: [-0.06, 0, 0], elR: [-0.06, 0, 0], hipL: [-0.5, 0, 0.05], hipR: [-0.5, 0, -0.05], kneeL: [1.5, 0, 0], kneeR: [1.5, 0, 0] }
+  },
+  reclining: {
+    label: 'Reclining Side',
+    root: { p: [0, -0.8, 0], r: [0.12, 0, 1.32] },
+    j: { spine: [0.14, 0, 0.18], neck: [0.1, 0, -0.45], shL: [-0.5, 0, 0.55], shR: [-0.35, 0, -0.35], elL: [-0.7, 0, 0], elR: [-1.0, 0, 0], hipL: [-0.2, 0, 0.05], hipR: [-0.75, 0, -0.05], kneeL: [0.25, 0, 0], kneeR: [0.85, 0, 0] }
+  }
+};
+
+/* ============================================================
+   Duo presets — placement (outer position + yaw) and a base
+   solo pose with joint overrides, per figure. Yaw notes: a
+   figure faces +Z at yaw 0; yaw +90° turns it toward +X.
+   ============================================================ */
+const DUO_POSES = {
+  faceToFace: {
+    label: 'Face to Face',
+    desc: 'two figures face to face, close together',
+    A: { oP: [-0.3, 0, 0], oR: [0, Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.06, 0, 0], neck: [-0.05, 0, 0], elL: [-0.3, 0, 0], elR: [-0.3, 0, 0] } },
+    B: { oP: [0.3, 0, 0], oR: [0, -Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.06, 0, 0], neck: [-0.05, 0, 0], elL: [-0.3, 0, 0], elR: [-0.3, 0, 0] } }
+  },
+  embrace: {
+    label: 'Embrace',
+    desc: 'two figures embracing, arms raised toward each other',
+    A: { oP: [-0.26, 0, 0], oR: [0, Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.12, 0, 0], neck: [-0.04, 0, 0.06], shL: [-1.3, 0, 0.35], shR: [-1.3, 0, -0.35], elL: [-0.5, 0, 0], elR: [-0.5, 0, 0] } },
+    B: { oP: [0.26, 0, 0], oR: [0, -Math.PI / 2, 0], pose: 'standing',
+         j: { spine: [0.12, 0, 0], neck: [-0.04, 0, -0.06], shL: [-1.3, 0, 0.35], shR: [-1.3, 0, -0.35], elL: [-0.5, 0, 0], elR: [-0.5, 0, 0] } }
+  },
+  sideBySide: {
+    label: 'Side by Side',
+    desc: 'two figures standing side by side',
+    A: { oP: [-0.42, 0, 0], oR: [0, 0, 0], pose: 'standing',
+         j: { elL: [-0.55, 0, 0] } },
+    B: { oP: [0.42, 0, 0], oR: [0, 0, 0], pose: 'standing',
+         j: { elR: [-0.55, 0, 0] } }
+  },
+  backToBack: {
+    label: 'Back to Back',
+    desc: 'two figures standing back to back',
+    A: { oP: [0, 0, 0.15], oR: [0, 0, 0], pose: 'standing',
+         j: { shL: [0.15, 0, 0.14], shR: [0.15, 0, -0.14], elL: [-0.85, 0, 0], elR: [-0.85, 0, 0] } },
+    B: { oP: [0, 0, -0.15], oR: [0, Math.PI, 0], pose: 'standing',
+         j: { shL: [0.15, 0, 0.14], shR: [0.15, 0, -0.14], elL: [-0.85, 0, 0], elR: [-0.85, 0, 0] } }
+  },
+  oneKneeling: {
+    label: 'One Kneeling',
+    desc: 'one figure standing, the other kneeling before them',
+    A: { oP: [-0.18, 0, 0.05], oR: [0, 0.55, 0], pose: 'standing',
+         j: { neck: [0.18, 0, 0], shL: [-0.6, 0, 0.15], elL: [-0.35, 0, 0] } },
+    B: { oP: [0.3, 0, 0.38], oR: [0, -2.05, 0], pose: 'kneeling',
+         j: { neck: [-0.42, 0, 0], shL: [-0.5, 0, 0.1], shR: [-0.5, 0, -0.1], elL: [-0.4, 0, 0], elR: [-0.4, 0, 0] } }
+  }
+};
+
+/* ============================================================
+   Camera presets
+   ============================================================ */
+const CAMERAS = {
+  portrait: { label: 'Portrait · 85mm', fov: 22, pos: [0.35, 1.45, 1.15], tgt: [0, 1.33, 0] },
+  full:     { label: 'Full body · 50mm', fov: 35, pos: [0.6, 1.05, 3.6], tgt: [0, 0.9, 0] },
+  closeup:  { label: 'Close-up', fov: 28, pos: [0.24, 1.58, 0.55], tgt: [0, 1.52, 0] },
+  lowangle: { label: 'Low angle', fov: 40, pos: [1.1, 0.22, 2.3], tgt: [0, 0.95, 0] },
+  ots:      { label: 'Over-the-shoulder', fov: 32, pos: [-0.55, 1.62, -0.95], tgt: [0.15, 1.1, 0.6] }
+};
+
+/* ---------- state + tweening ---------- */
+let currentPoseKey = 'standing';
+let currentCamKey = 'full';
+let customView = false;
+let selectedFigure = 'A';   // 'A' | 'B' | 'both'
+let activeDuo = null;       // duo preset key while a duo pose is untouched
+
+function targetFigureKeys() {
+  return selectedFigure === 'both' ? ['A', 'B'] : [selectedFigure];
+}
+function primaryFigure() {
+  return FIGURES[selectedFigure === 'B' ? 'B' : 'A'];
+}
+
+function snapshotFigure(f) {
+  const j = {};
+  for (const n of JOINT_NAMES) j[n] = f.joints[n].rotation.toArray();
+  return {
+    oP: f.outer.position.toArray(), oR: f.outer.rotation.toArray(),
+    p: f.root.position.toArray(), r: f.root.rotation.toArray(), j
+  };
+}
+function applyFigureState(f, s) {
+  f.outer.position.fromArray(s.oP);
+  f.outer.rotation.fromArray(s.oR);
+  f.root.position.fromArray(s.p);
+  f.root.rotation.fromArray(s.r);
+  for (const n of JOINT_NAMES) f.joints[n].rotation.fromArray(s.j[n]);
+}
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function tweenFigure(f, target) {
+  const to = {
+    oP: target.oP.slice(), oR: target.oR.slice(),
+    p: target.p.slice(), r: target.r.slice(), j: {}
+  };
+  for (const n of JOINT_NAMES) to.j[n] = (target.j[n] || Z).slice();
+  f.tween = { from: snapshotFigure(f), to, start: performance.now(), dur: 700 };
+}
+/* Solo pose target: pose drives root + joints; placement returns home. */
+function soloTarget(f, pose) {
+  return { oP: f.home.p, oR: f.home.r, p: pose.root.p, r: pose.root.r, j: pose.j };
+}
+/* Duo target: base solo pose + per-figure overrides, placed by the preset. */
+function duoTarget(spec) {
+  const base = POSES[spec.pose];
+  const j = {};
+  for (const n of JOINT_NAMES) j[n] = (spec.j && spec.j[n]) || base.j[n] || Z;
+  return { oP: spec.oP, oR: spec.oR, p: base.root.p, r: base.root.r, j };
+}
+
+let camTween = null;
+function tweenCamera(cam) {
+  camTween = {
+    fromPos: camera.position.toArray(), fromTgt: controls.target.toArray(), fromFov: camera.fov,
+    toPos: cam.pos, toTgt: cam.tgt, toFov: cam.fov,
+    start: performance.now(), dur: 650
+  };
+}
+
+/* ---------- prompt sentence ---------- */
+const promptEl = document.getElementById('promptSentence');
+function updatePrompt() {
+  const camLabel = customView ? 'Custom view' : CAMERAS[currentCamKey].label;
+  const poseLabel = activeDuo ? DUO_POSES[activeDuo].desc : POSES[currentPoseKey].label;
+  promptEl.innerHTML = '';
+  promptEl.append(document.createTextNode(camLabel + ' '));
+  const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = '—';
+  promptEl.append(dot, document.createTextNode(' ' + poseLabel));
+}
+
+/* ---------- build preset buttons ---------- */
+function clearRowActive(rowId) {
+  document.getElementById(rowId).querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+}
+function buildButtons(rowId, defs, activeKey, cls, onPick) {
+  const row = document.getElementById(rowId);
+  for (const [keyName, def] of Object.entries(defs)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill ' + (def.cls || cls) + (keyName === activeKey ? ' active' : '');
+    b.textContent = def.label;
+    b.dataset.key = keyName;
+    b.addEventListener('click', () => {
+      row.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p === b));
+      onPick(keyName);
+    });
+    row.appendChild(b);
+  }
+}
+
+const FIGURE_DEFS = {
+  A:    { label: 'Figure A' },
+  B:    { label: 'Figure B', cls: 'figB' },
+  both: { label: 'Both' }
+};
+buildButtons('figureRow', FIGURE_DEFS, selectedFigure, '', keyName => {
+  selectedFigure = keyName;
+  syncSliders();
+});
+
+buildButtons('poseRow', POSES, currentPoseKey, '', keyName => {
+  currentPoseKey = keyName;
+  activeDuo = null;
+  clearRowActive('duoRow');
+  for (const k of targetFigureKeys()) tweenFigure(FIGURES[k], soloTarget(FIGURES[k], POSES[keyName]));
+  updatePrompt();
+});
+buildButtons('duoRow', DUO_POSES, null, 'duo', keyName => {
+  activeDuo = keyName;
+  clearRowActive('poseRow');
+  tweenFigure(FIGURES.A, duoTarget(DUO_POSES[keyName].A));
+  tweenFigure(FIGURES.B, duoTarget(DUO_POSES[keyName].B));
+  updatePrompt();
+});
+buildButtons('cameraRow', CAMERAS, currentCamKey, 'cam', keyName => {
+  currentCamKey = keyName;
+  customView = false;
+  tweenCamera(CAMERAS[keyName]);
+  updatePrompt();
+});
+controls.addEventListener('start', () => {
+  if (!customView) { customView = true; camTween = null; updatePrompt(); }
+});
+
+/* ---------- joint sliders ---------- */
+const SLIDERS = [
+  ['shL', 'Shoulder L', -2.6, 1.2], ['shR', 'Shoulder R', -2.6, 1.2],
+  ['elL', 'Elbow L', -2.4, 0.3], ['elR', 'Elbow R', -2.4, 0.3],
+  ['hipL', 'Hip L', -1.9, 1.3], ['hipR', 'Hip R', -1.9, 1.3],
+  ['kneeL', 'Knee L', -0.2, 2.4], ['kneeR', 'Knee R', -0.2, 2.4],
+  ['spine', 'Spine', -0.4, 1.5], ['neck', 'Neck', -0.9, 0.9]
+];
+const sliderEls = {};
+let sliderHeld = false;
+const sliderGrid = document.getElementById('sliderGrid');
+for (const [joint, label, min, max] of SLIDERS) {
+  const wrap = document.createElement('div');
+  wrap.className = 'slider-row';
+  const lab = document.createElement('label');
+  const name = document.createElement('span'); name.textContent = label;
+  const out = document.createElement('output'); out.textContent = '0°';
+  lab.append(name, out);
+  const input = document.createElement('input');
+  input.type = 'range'; input.min = min; input.max = max; input.step = 0.01; input.value = 0;
+  input.addEventListener('input', () => {
+    const v = parseFloat(input.value);
+    for (const k of targetFigureKeys()) {
+      FIGURES[k].tween = null;
+      FIGURES[k].joints[joint].rotation.x = v;
+    }
+    if (activeDuo) { activeDuo = null; clearRowActive('duoRow'); updatePrompt(); }
+    out.textContent = Math.round(THREE.MathUtils.radToDeg(v)) + '°';
+  });
+  wrap.append(lab, input);
+  sliderGrid.appendChild(wrap);
+  sliderEls[joint] = { input, out };
+}
+document.getElementById('sliderPanel').addEventListener('pointerdown', () => { sliderHeld = true; });
+window.addEventListener('pointerup', () => { sliderHeld = false; });
+
+function syncSliders() {
+  if (sliderHeld) return;
+  const f = primaryFigure();
+  for (const [joint, el] of Object.entries(sliderEls)) {
+    const v = f.joints[joint].rotation.x;
+    el.input.value = v;
+    el.out.textContent = Math.round(THREE.MathUtils.radToDeg(v)) + '°';
+  }
+}
+
+/* ---------- snapshot + stubbed render ---------- */
+document.getElementById('snapshotBtn').addEventListener('click', () => {
+  renderer.render(scene, camera); // ensure a fresh frame in the buffer
+  const a = document.createElement('a');
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.download = 'roxygen-pose.png';
+  a.click();
+  console.log('snapshot: pose PNG exported', {
+    pose: activeDuo ? 'duo:' + activeDuo : currentPoseKey,
+    figure: selectedFigure,
+    camera: customView ? 'custom' : currentCamKey
+  });
+});
+
+const renderBtn = document.getElementById('renderBtn');
+const renderPopover = document.getElementById('renderPopover');
+renderBtn.addEventListener('click', () => {
+  console.log('greyed_tap: render');
+  renderPopover.classList.toggle('show');
+});
+document.addEventListener('click', e => {
+  if (e.target !== renderBtn && !renderPopover.contains(e.target)) renderPopover.classList.remove('show');
+});
+
+/* ---------- resize + main loop ---------- */
+function resize() {
+  const w = container.clientWidth, h = container.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+updatePrompt();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  for (const f of Object.values(FIGURES)) {
+    if (!f.tween) continue;
+    const tw = f.tween;
+    const t = Math.min((now - tw.start) / tw.dur, 1);
+    const e = easeInOut(t);
+    const s = {
+      oP: lerp3(tw.from.oP, tw.to.oP, e), oR: lerp3(tw.from.oR, tw.to.oR, e),
+      p: lerp3(tw.from.p, tw.to.p, e), r: lerp3(tw.from.r, tw.to.r, e), j: {}
+    };
+    for (const n of JOINT_NAMES) s.j[n] = lerp3(tw.from.j[n], tw.to.j[n], e);
+    applyFigureState(f, s);
+    if (t >= 1) f.tween = null;
+  }
+  if (camTween) {
+    const t = Math.min((now - camTween.start) / camTween.dur, 1);
+    const e = easeInOut(t);
+    camera.position.fromArray(lerp3(camTween.fromPos, camTween.toPos, e));
+    controls.target.fromArray(lerp3(camTween.fromTgt, camTween.toTgt, e));
+    camera.fov = camTween.fromFov + (camTween.toFov - camTween.fromFov) * e;
+    camera.updateProjectionMatrix();
+    if (t >= 1) camTween = null;
+  }
+  syncSliders();
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
