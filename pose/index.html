@@ -560,8 +560,37 @@ function tweenCamera(cam) {
 
 /* ---------- prompt sentence ---------- */
 const promptEl = document.getElementById('promptSentence');
+/* Plain-language description of the live camera, so the prompt
+   sentence carries the angle even for a hand-orbited view. */
+function describeCamera() {
+  const dx = camera.position.x - controls.target.x;
+  const dy = camera.position.y - controls.target.y;
+  const dz = camera.position.z - controls.target.z;
+  const dist = Math.hypot(dx, dy, dz);
+  const a = Math.abs(Math.atan2(dx, dz) * 180 / Math.PI); // 0 = front (+Z), 180 = back
+  let dir;
+  if (a < 25) dir = 'front view';
+  else if (a < 65) dir = 'three-quarter front view';
+  else if (a < 115) dir = 'side view';
+  else if (a < 155) dir = 'three-quarter back view';
+  else dir = 'back view';
+  const elev = Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI;
+  let height;
+  if (elev > 45) height = 'overhead angle';
+  else if (elev > 18) height = 'high angle';
+  else if (elev > -8) height = 'eye level';
+  else height = 'low angle';
+  let shot;
+  if (dist < 0.95) shot = 'close-up';
+  else if (dist < 1.9) shot = 'medium shot';
+  else if (dist < 3.4) shot = 'full shot';
+  else shot = 'wide shot';
+  return height + ', ' + dir + ', ' + shot;
+}
 function updatePrompt() {
-  const camLabel = customView ? 'Custom view' : CAMERAS[currentCamKey].label;
+  const camLabel = customView
+    ? describeCamera().replace(/^./, c => c.toUpperCase())
+    : CAMERAS[currentCamKey].label;
   const poseLabel = activeDuo ? DUO_POSES[activeDuo].desc : POSES[currentPoseKey].label;
   promptEl.innerHTML = '';
   promptEl.append(document.createTextNode(camLabel + ' '));
@@ -621,6 +650,9 @@ buildButtons('cameraRow', CAMERAS, currentCamKey, 'cam', keyName => {
 });
 controls.addEventListener('start', () => {
   if (!customView) { customView = true; camTween = null; updatePrompt(); }
+});
+controls.addEventListener('change', () => {
+  if (customView) updatePrompt();
 });
 
 /* ---------- joint sliders ---------- */
@@ -725,7 +757,8 @@ document.getElementById('snapshotBtn').addEventListener('click', () => {
   console.log('snapshot: pose PNG exported', {
     pose: activeDuo ? 'duo:' + activeDuo : currentPoseKey,
     figure: selectedFigure,
-    camera: customView ? 'custom' : currentCamKey
+    camera: customView ? 'custom' : currentCamKey,
+    cameraDesc: describeCamera()
   });
 });
 
