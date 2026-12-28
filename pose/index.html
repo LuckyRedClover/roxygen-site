@@ -148,12 +148,20 @@
 <main>
   <div id="viewport">
     <div class="viewport-badge">POSE PREVIEW · SOLO + DUO</div>
-    <div class="viewport-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+    <div class="viewport-hint">Drag to orbit · Scroll to zoom · Right-drag to pan · Move sliders reposition the selected figure</div>
   </div>
 
   <section>
     <h2>Figure</h2>
     <div class="row" id="figureRow"></div>
+  </section>
+
+  <section>
+    <h2>Move figure</h2>
+    <div class="slider-grid" id="moveGrid" style="margin-top:0"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="pill" id="moveResetBtn" type="button">Reset position</button>
+    </div>
   </section>
 
   <section>
@@ -301,8 +309,10 @@ function buildFigure(shellColor, jointColor) {
 
   const outer = new THREE.Group();          // floor placement (duo choreography)
   scene.add(outer);
+  const mover = new THREE.Group();          // user move offset (Move figure sliders)
+  outer.add(mover);
   const root = new THREE.Group();           // whole-body transform (per-pose)
-  outer.add(root);
+  mover.add(root);
 
   const pelvis = new THREE.Group();
   pelvis.position.set(0, 0.98, 0);
@@ -367,7 +377,7 @@ function buildFigure(shellColor, jointColor) {
     hipL: legL.hip, hipR: legR.hip,
     kneeL: legL.knee, kneeR: legR.knee
   };
-  return { outer, root, joints, tween: null, home: { p: [0, 0, 0], r: [0, 0, 0] } };
+  return { outer, mover, root, joints, tween: null, home: { p: [0, 0, 0], r: [0, 0, 0] } };
 }
 
 /* Figure A: accent-pink tint. Figure B: secondary violet tint. */
@@ -659,6 +669,52 @@ function syncSliders() {
   }
 }
 
+/* ---------- move-figure sliders (user placement offset) ----------
+   The mover group sits between the pose placement (outer) and the
+   pose transform (root), so offsets persist across pose changes
+   and never fight the preset tweens. */
+const MOVE_AXES = [
+  ['x', 'Side to side', -2, 2],
+  ['z', 'Forward / back', -2, 2],
+  ['y', 'Up / down', -0.5, 1.5]
+];
+const moveEls = {};
+let moveHeld = false;
+const moveGrid = document.getElementById('moveGrid');
+for (const [axis, label, min, max] of MOVE_AXES) {
+  const wrap = document.createElement('div');
+  wrap.className = 'slider-row';
+  const lab = document.createElement('label');
+  const name = document.createElement('span'); name.textContent = label;
+  const out = document.createElement('output'); out.textContent = '0.00';
+  lab.append(name, out);
+  const input = document.createElement('input');
+  input.type = 'range'; input.min = min; input.max = max; input.step = 0.01; input.value = 0;
+  input.addEventListener('input', () => {
+    const v = parseFloat(input.value);
+    for (const k of targetFigureKeys()) FIGURES[k].mover.position[axis] = v;
+    out.textContent = v.toFixed(2);
+  });
+  wrap.append(lab, input);
+  moveGrid.appendChild(wrap);
+  moveEls[axis] = { input, out };
+}
+moveGrid.addEventListener('pointerdown', () => { moveHeld = true; });
+window.addEventListener('pointerup', () => { moveHeld = false; });
+document.getElementById('moveResetBtn').addEventListener('click', () => {
+  for (const k of targetFigureKeys()) FIGURES[k].mover.position.set(0, 0, 0);
+  syncMove();
+});
+function syncMove() {
+  if (moveHeld) return;
+  const f = primaryFigure();
+  for (const [axis, el] of Object.entries(moveEls)) {
+    const v = f.mover.position[axis];
+    el.input.value = v;
+    el.out.textContent = v.toFixed(2);
+  }
+}
+
 /* ---------- snapshot + stubbed render ---------- */
 document.getElementById('snapshotBtn').addEventListener('click', () => {
   renderer.render(scene, camera); // ensure a fresh frame in the buffer
@@ -719,6 +775,7 @@ function animate(now) {
     if (t >= 1) camTween = null;
   }
   syncSliders();
+  syncMove();
   controls.update();
   renderer.render(scene, camera);
 }
