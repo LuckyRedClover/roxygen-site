@@ -216,9 +216,9 @@
   <div class="bottombar-inner" style="position:relative">
     <div id="promptSentence">Full body <span class="dot">·</span> 50mm <span class="dot">—</span> Standing</div>
     <button class="btn snapshot" id="snapshotBtn" type="button">Snapshot pose</button>
-    <button class="btn render is-disabled" id="renderBtn" type="button" aria-disabled="true">Render</button>
+    <button class="btn render" id="renderBtn" type="button">Render</button>
     <div class="popover" id="renderPopover" role="status">
-      <strong>Coming soon.</strong> Rendering plugs into the RoxyGen engine in the next step — for now, pose her and grab a snapshot.
+      <span id="renderStatus">Pose her, then hit Render.</span>
     </div>
   </div>
 </div>
@@ -857,12 +857,80 @@ document.getElementById('snapshotBtn').addEventListener('click', () => {
 
 const renderBtn = document.getElementById('renderBtn');
 const renderPopover = document.getElementById('renderPopover');
-renderBtn.addEventListener('click', () => {
-  console.log('greyed_tap: render');
-  renderPopover.classList.toggle('show');
-});
-document.addEventListener('click', e => {
-  if (e.target !== renderBtn && !renderPopover.contains(e.target)) renderPopover.classList.remove('show');
+const renderStatus = document.getElementById('renderStatus');
+const API = 'https://api.roxygen.ai';
+const POSE_MAP = {
+  bentover: 'bent_over_partner', faceToFace: 'face_to_face',
+  embrace: 'embrace', sideBySide: 'side_by_side',
+  oneKneeling: 'one_kneeling', almostKiss: 'almost_kiss',
+  hugBehind: 'hug_from_behind', wallLean: 'wall_lean'
+};
+function setStatus(html) {
+  renderStatus.innerHTML = html;
+  renderPopover.classList.add('show');
+}
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { credentials: 'include', ...opts });
+  const data = await r.json().catch(() => ({}));
+  return { status: r.status, data };
+}
+renderBtn.addEventListener('click', async () => {
+  renderBtn.disabled = true;
+  try {
+    setStatus('Checking sign-in…');
+    const me = await api('/me');
+    if (me.status === 401) {
+      setStatus('Sign in first — redirecting to Google…');
+      location.href = API + '/auth/login';
+      return;
+    }
+    if (!me.data.age_verified) {
+      setStatus('Age gate not completed on your account yet.');
+      return;
+    }
+    const sceneText = prompt('Scene / outfit for this render:',
+      'black suit with red panels and gold trim, office doorway');
+    if (sceneText === null) { setStatus('Render cancelled.'); return; }
+    renderer.render(scene, camera);
+    const snapshot = renderer.domElement.toDataURL('image/png');
+    const poseKey = activeDuo || currentPoseKey;
+    const body = {
+      character: 'roxy', scene: sceneText,
+      camera: customView ? undefined : currentCamKey,
+      pose: POSE_MAP[poseKey],
+      pose_snapshot: snapshot
+    };
+    setStatus('Submitting render…');
+    const created = await api('/renders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (created.status !== 202) {
+      setStatus('Render rejected: ' + (created.data.error || created.status));
+      return;
+    }
+    const id = created.data.render_id;
+    setStatus('Rendering… (usually under a minute)');
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      const poll = await api('/renders/' + id);
+      if (poll.data.status === 'succeeded' && poll.data.image_url) {
+        setStatus('<a href="' + poll.data.image_url +
+          '" target="_blank" rel="noopener">Open your render</a>');
+        window.open(poll.data.image_url, '_blank');
+        return;
+      }
+      if (poll.data.status === 'failed') {
+        setStatus('Render failed: ' + (poll.data.error || 'engine error'));
+        return;
+      }
+    }
+    setStatus('Still rendering — check back in a minute.');
+  } catch (err) {
+    setStatus('Could not reach the render service. Is api.roxygen.ai up?');
+  } finally {
+    renderBtn.disabled = false;
+  }
 });
 
 /* ---------- resize + main loop ---------- */
